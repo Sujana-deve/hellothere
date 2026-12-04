@@ -18,3 +18,5 @@ class LoginView(ObtainAuthToken):
     authentication_classes = []
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "login"
+
+# "Add register and login API with token auth and throttling"
