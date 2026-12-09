@@ -56,6 +56,11 @@ TEMPLATES = [
 ]
 
 ASGI_APPLICATION = "config.asgi.application"
+CHANNEL_LAYERS = {
+    "default":{
+        "BACKEND": "channels.layers.InMemoryChannelLayer"
+    }
+}
 WSGI_APPLICATION = "config.wsgi.application"
 
 AUTH_USER_MODEL = "accounts.User"
