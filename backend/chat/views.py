@@ -1,3 +1,34 @@
-from django.shortcuts import render
+from django.db import transaction
+from django.shortcuts import get_object_or_404
+from rest_framework.generics import ListAPIView, ListCreateAPIView
+from rest_framework.pagination import CursorPagination
 
-# Create your views here.
+from .models import Membership, Message, Room
+from .serializers import MessageSerializer, RoomSerializer
+
+
+class RoomListCreateView(ListCreateAPIView):
+    serializer_class = RoomSerializer
+
+    def get_queryset(self):
+        return Room.objects.filter(memberships__user=self.request.user).order_by("-created_at")
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        room = serializer.save()
+        Membership.objects.create(room=room, user=self.request.user)
+
+
+class MessageCursorPagination(CursorPagination):
+    page_size = 50
+    ordering = "-created_at"
+
+
+class MessageListView(ListAPIView):
+    serializer_class = MessageSerializer
+    pagination_class = MessageCursorPagination
+
+    def get_queryset(self):
+        rooms = Room.objects.filter(memberships__user=self.request.user)
+        room = get_object_or_404(rooms, pk=self.kwargs["room_id"])
+        return Message.objects.filter(room=room).select_related("sender")
