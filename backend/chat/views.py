@@ -1,16 +1,16 @@
+import secrets
+
+from django.core.cache import cache
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework.generics import ListAPIView, ListCreateAPIView
 from rest_framework.pagination import CursorPagination
-from django.core.cache import cache
-import secrets
-
 from rest_framework.response import Response
-from rest_framework import status
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import Membership, Message, Room
-from .serializers import MessageSerializer, RoomSerializer
+from .serializers import JoinSerializer, MessageSerializer, RoomSerializer
 
 
 class RoomListCreateView(ListCreateAPIView):
@@ -39,8 +39,21 @@ class MessageListView(ListAPIView):
         room = get_object_or_404(rooms, pk=self.kwargs["room_id"])
         return Message.objects.filter(room=room).select_related("sender")
 
+
 class WsTicketView(APIView):
     def post(self, request):
         ticket = secrets.token_urlsafe(32)
         cache.set(f"wsticket:{ticket}", request.user.id, timeout=30)
         return Response({"ticket": ticket})
+
+
+class JoinRoomView(APIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "join"
+
+    def post(self, request):
+        serializer = JoinSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        room = get_object_or_404(Room, invite_code=serializer.validated_data["invite_code"])
+        Membership.objects.get_or_create(room=room, user=request.user)
+        return Response(RoomSerializer(room).data)

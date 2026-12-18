@@ -1,9 +1,16 @@
+import secrets
+
 from django.conf import settings
 from django.db import models
 
 
+def make_invite_code():
+    return secrets.token_urlsafe(8)
+
+
 class Room(models.Model):
     name = models.CharField(max_length=100)
+    invite_code = models.CharField(max_length=16, unique=True, default=make_invite_code)
     created_at = models.DateTimeField(auto_now_add=True)
 
 
