@@ -1,7 +1,13 @@
+import time
+from collections import deque
+
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from .models import Membership, Message
+
+MAX_MESSAGES = 10
+WINDOW_SECONDS = 10
 
 
 class ChatConsumer(AsyncJsonWebsocketConsumer):
@@ -11,6 +17,7 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
         if not self.user.is_authenticated or not await self.is_member():
             await self.close()
             return
+        self.sent = deque()
         self.group = f"room_{self.room_id}"
         await self.channel_layer.group_add(self.group, self.channel_name)
         await self.accept()
@@ -19,7 +26,22 @@ class ChatConsumer(AsyncJsonWebsocketConsumer):
         if hasattr(self, "group"):
             await self.channel_layer.group_discard(self.group, self.channel_name)
 
+    def allowed(self):
+        now = time.monotonic()
+        while self.sent and now - self.sent[0] > WINDOW_SECONDS:
+            self.sent.popleft()
+        if len(self.sent) >= MAX_MESSAGES:
+            return False
+        self.sent.append(now)
+        return True
+
     async def receive_json(self, content):
+        if not self.allowed():
+            await self.send_json({"error": "rate limited"})
+            return
+        if not isinstance(content, dict):
+            await self.send_json({"error": "invalid message"})
+            return
         body = str(content.get("body", "")).strip()
         if not body or len(body) > 2000:
             await self.send_json({"error": "invalid message"})

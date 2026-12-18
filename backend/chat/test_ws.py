@@ -52,3 +52,13 @@ class ChatSocketTests(TransactionTestCase):
         self.assertTrue((await first.connect())[0])
         await first.disconnect()
         self.assertFalse((await self.socket(ticket).connect())[0])
+
+    async def test_rate_limit(self):
+        comm = self.socket(self.ticket_for(self.alice))
+        await comm.connect()
+        for _ in range(11):
+            await comm.send_json_to({"body": "x"})
+        replies = [await comm.receive_json_from() for _ in range(11)]
+        self.assertEqual(sum("error" in r for r in replies), 1)
+        self.assertEqual(await Message.objects.acount(), 10)
+        await comm.disconnect()

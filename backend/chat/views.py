@@ -41,6 +41,9 @@ class MessageListView(ListAPIView):
 
 
 class WsTicketView(APIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "ticket"
+
     def post(self, request):
         ticket = secrets.token_urlsafe(32)
         cache.set(f"wsticket:{ticket}", request.user.id, timeout=30)
