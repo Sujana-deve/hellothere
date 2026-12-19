@@ -24,18 +24,18 @@ function merge(prev, incoming) {
 }
 
 const s = {
-  page: { fontFamily: "system-ui, sans-serif", maxWidth: 420, margin: "48px auto", padding: "0 16px" },
+  page: { fontFamily: "system-ui, sans-serif", maxWidth: 420, margin: "48px auto", padding: "0 16px", textAlign: "left" },
   label: { display: "block", marginTop: 12, fontSize: 14 },
   input: { width: "100%", padding: 8, marginTop: 4, boxSizing: "border-box" },
   row: { display: "flex", gap: 8, marginTop: 8 },
   button: { marginTop: 16, padding: "8px 16px", cursor: "pointer" },
   small: { padding: "8px 16px", cursor: "pointer" },
-  link: { background: "none", border: "none", color: "#2563eb", cursor: "pointer", textDecoration: "underline", padding: 0 },
-  error: { color: "#b91c1c", whiteSpace: "pre-line", marginTop: 12, fontSize: 14 },
-  card: { border: "1px solid #d4d4d8", borderRadius: 6, padding: 12, marginTop: 8 },
-  muted: { color: "#52525b", fontSize: 13 },
+  link: { background: "none", border: "none", color: "LinkText", cursor: "pointer", textDecoration: "underline", padding: 0 },
+  error: { color: "#dc2626", whiteSpace: "pre-line", marginTop: 12, fontSize: 14 },
+  card: { border: "1px solid GrayText", borderRadius: 6, padding: 12, marginTop: 8 },
+  muted: { color: "GrayText", fontSize: 13 },
   header: { display: "flex", justifyContent: "space-between", alignItems: "center" },
-  log: { height: 380, overflowY: "auto", border: "1px solid #d4d4d8", borderRadius: 6, padding: 8, marginTop: 12, textAlign: "left" },
+  log: { height: 380, overflowY: "auto", border: "1px solid GrayText", borderRadius: 6, padding: 8, marginTop: 12, textAlign: "left" },
   msg: { marginTop: 8, wordBreak: "break-word", whiteSpace: "pre-wrap" },
 };
 
@@ -64,7 +64,7 @@ function Auth({ onToken }) {
       }
       const login = await request(null, "POST", "/api/auth/login/", { username, password });
       if (!login.ok) return setError(errorText(login.data));
-      onToken(login.data.token);
+      onToken(login.data.token, username);
     } catch {
       setError("Network error. Is Django running?");
     } finally {
@@ -96,7 +96,7 @@ function Auth({ onToken }) {
   );
 }
 
-function Chat({ token, room, onBack, onLogout }) {
+function Chat({ token, me, room, onBack, onLogout }) {
   const [messages, setMessages] = useState([]);
   const [next, setNext] = useState(null);
   const [status, setStatus] = useState("connecting");
@@ -223,13 +223,16 @@ function Chat({ token, room, onBack, onLogout }) {
       <div ref={listRef} style={s.log} role="log" aria-live="polite">
         {next && <button style={s.link} onClick={loadOlder}>Load older messages</button>}
         {messages.length === 0 && <p style={s.muted}>No messages yet.</p>}
-        {messages.map((m) => (
-          <div key={m.id} style={s.msg}>
-            <strong>{m.sender}</strong>{" "}
-            <span style={s.muted}>{new Date(m.created_at).toLocaleTimeString()}</span>
-            <div>{m.body}</div>
-          </div>
-        ))}
+        {messages.map((m) => {
+          const mine = m.sender === me;
+          return (
+            <div key={m.id} style={{ ...s.msg, textAlign: mine ? "right" : "left" }}>
+              <strong>{mine ? "You" : m.sender}</strong>{" "}
+              <span style={s.muted}>{new Date(m.created_at).toLocaleTimeString()}</span>
+              <div>{m.body}</div>
+            </div>
+          );
+        })}
       </div>
 
       {notice && <div role="alert" style={s.error}>{notice}</div>}
@@ -244,7 +247,7 @@ function Chat({ token, room, onBack, onLogout }) {
   );
 }
 
-function Rooms({ token, onLogout }) {
+function Rooms({ token, me, onLogout }) {
   const [rooms, setRooms] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [name, setName] = useState("");
@@ -296,13 +299,14 @@ function Rooms({ token, onLogout }) {
   function join(e) {
     e.preventDefault();
     act("POST", "/api/rooms/join/", { invite_code: code.trim() }, (room) => {
-      setRooms((prev) => (prev.some((x) => x.id === room.id) ? prev : [room, ...prev]));
+      if (rooms.some((x) => x.id === room.id)) setError("You are already in this room.");
+      else setRooms((prev) => [room, ...prev]);
       setCode("");
     });
   }
 
   if (selected) {
-    return <Chat token={token} room={selected} onBack={() => setSelected(null)} onLogout={onLogout} />;
+    return <Chat token={token} me={me} room={selected} onBack={() => setSelected(null)} onLogout={onLogout} />;
   }
 
   return (
@@ -341,16 +345,21 @@ function Rooms({ token, onLogout }) {
 
 export default function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem("token"));
+  const [me, setMe] = useState(() => sessionStorage.getItem("me"));
 
-  function saveToken(t) {
+  function saveToken(t, u) {
     sessionStorage.setItem("token", t);
+    sessionStorage.setItem("me", u);
     setToken(t);
+    setMe(u);
   }
 
   const logout = useCallback(() => {
     sessionStorage.removeItem("token");
+    sessionStorage.removeItem("me");
     setToken(null);
+    setMe(null);
   }, []);
 
-  return token ? <Rooms token={token} onLogout={logout} /> : <Auth onToken={saveToken} />;
+  return token ? <Rooms token={token} me={me} onLogout={logout} /> : <Auth onToken={saveToken} />;
 }
