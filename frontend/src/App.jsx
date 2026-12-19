@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 async function request(token, method, path, body) {
   const headers = { "Content-Type": "application/json" };
@@ -17,6 +17,12 @@ function errorText(data) {
   return lines.join("\n") || "Request failed";
 }
 
+function merge(prev, incoming) {
+  const map = new Map(prev.map((m) => [m.id, m]));
+  incoming.forEach((m) => map.set(m.id, m));
+  return [...map.values()].sort((a, b) => a.id - b.id);
+}
+
 const s = {
   page: { fontFamily: "system-ui, sans-serif", maxWidth: 420, margin: "48px auto", padding: "0 16px" },
   label: { display: "block", marginTop: 12, fontSize: 14 },
@@ -29,6 +35,15 @@ const s = {
   card: { border: "1px solid #d4d4d8", borderRadius: 6, padding: 12, marginTop: 8 },
   muted: { color: "#52525b", fontSize: 13 },
   header: { display: "flex", justifyContent: "space-between", alignItems: "center" },
+  log: { height: 380, overflowY: "auto", border: "1px solid #d4d4d8", borderRadius: 6, padding: 8, marginTop: 12, textAlign: "left" },
+  msg: { marginTop: 8, wordBreak: "break-word", whiteSpace: "pre-wrap" },
+};
+
+const STATUS = {
+  connecting: "Connecting...",
+  connected: "Connected",
+  reconnecting: "Reconnecting...",
+  failed: "Disconnected. Go back and reopen the room.",
 };
 
 function Auth({ onToken }) {
@@ -76,6 +91,154 @@ function Auth({ onToken }) {
           onClick={() => { setError(""); setMode(mode === "login" ? "register" : "login"); }}>
           {mode === "login" ? "Need an account?" : "Have an account?"}
         </button>
+      </form>
+    </div>
+  );
+}
+
+function Chat({ token, room, onBack, onLogout }) {
+  const [messages, setMessages] = useState([]);
+  const [next, setNext] = useState(null);
+  const [status, setStatus] = useState("connecting");
+  const [notice, setNotice] = useState("");
+  const [text, setText] = useState("");
+  const wsRef = useRef(null);
+  const listRef = useRef(null);
+  const stick = useRef(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    request(token, "GET", `/api/rooms/${room.id}/messages/`)
+      .then((r) => {
+        if (cancelled) return;
+        if (r.status === 401) return onLogout();
+        if (!r.ok) return setNotice(errorText(r.data));
+        setMessages((prev) => merge(prev, r.data.results));
+        setNext(r.data.next);
+      })
+      .catch(() => {
+        if (!cancelled) setNotice("Network error loading history.");
+      });
+    return () => { cancelled = true; };
+  }, [token, room.id, onLogout]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let ws = null;
+    let timer = null;
+    let delay = 1000;
+    let fails = 0;
+
+    function retry() {
+      if (fails >= 5) return setStatus("failed");
+      setStatus("reconnecting");
+      timer = setTimeout(connect, delay);
+      delay = Math.min(delay * 2, 15000);
+    }
+
+    async function connect() {
+      let sock;
+      try {
+        const r = await request(token, "POST", "/api/ws-ticket/");
+        if (cancelled) return;
+        if (r.status === 401) return onLogout();
+        if (!r.ok) throw new Error("ticket");
+        const proto = location.protocol === "https:" ? "wss" : "ws";
+        sock = new WebSocket(
+          `${proto}://${location.host}/ws/rooms/${room.id}/?ticket=${encodeURIComponent(r.data.ticket)}`
+        );
+      } catch {
+        if (cancelled) return;
+        fails += 1;
+        return retry();
+      }
+      ws = sock;
+      let opened = false;
+      sock.onopen = () => {
+        opened = true;
+        fails = 0;
+        delay = 1000;
+        wsRef.current = sock;
+        setStatus("connected");
+      };
+      sock.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+        if (data.error) return setNotice(data.error);
+        stick.current = true;
+        setMessages((prev) => merge(prev, [data]));
+      };
+      sock.onclose = () => {
+        if (wsRef.current === sock) wsRef.current = null;
+        if (cancelled) return;
+        if (!opened) fails += 1;
+        retry();
+      };
+    }
+
+    connect();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      if (ws) ws.close();
+    };
+  }, [token, room.id, onLogout]);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (stick.current && el) el.scrollTop = el.scrollHeight;
+  }, [messages]);
+
+  async function loadOlder() {
+    const u = new URL(next);
+    stick.current = false;
+    try {
+      const r = await request(token, "GET", u.pathname + u.search);
+      if (r.status === 401) return onLogout();
+      if (!r.ok) return setNotice(errorText(r.data));
+      setMessages((prev) => merge(prev, r.data.results));
+      setNext(r.data.next);
+    } catch {
+      setNotice("Network error loading history.");
+    }
+  }
+
+  function send(e) {
+    e.preventDefault();
+    const body = text.trim();
+    const ws = wsRef.current;
+    if (!body || !ws || ws.readyState !== WebSocket.OPEN) return;
+    ws.send(JSON.stringify({ body }));
+    setNotice("");
+    setText("");
+  }
+
+  return (
+    <div style={{ ...s.page, maxWidth: 640 }}>
+      <div style={s.header}>
+        <button style={s.link} onClick={onBack}>Back to rooms</button>
+        <span style={s.muted} role="status">{STATUS[status]}</span>
+      </div>
+      <h1>{room.name}</h1>
+
+      <div ref={listRef} style={s.log} role="log" aria-live="polite">
+        {next && <button style={s.link} onClick={loadOlder}>Load older messages</button>}
+        {messages.length === 0 && <p style={s.muted}>No messages yet.</p>}
+        {messages.map((m) => (
+          <div key={m.id} style={s.msg}>
+            <strong>{m.sender}</strong>{" "}
+            <span style={s.muted}>{new Date(m.created_at).toLocaleTimeString()}</span>
+            <div>{m.body}</div>
+          </div>
+        ))}
+      </div>
+
+      {notice && <div role="alert" style={s.error}>{notice}</div>}
+
+      <form onSubmit={send} style={s.row}>
+        <input aria-label="Message" style={{ ...s.input, marginTop: 0 }} value={text}
+          placeholder="Message" maxLength={2000} disabled={status !== "connected"}
+          onChange={(e) => setText(e.target.value)} />
+        <button style={s.small} type="submit" disabled={status !== "connected"}>Send</button>
       </form>
     </div>
   );
@@ -139,13 +302,7 @@ function Rooms({ token, onLogout }) {
   }
 
   if (selected) {
-    return (
-      <div style={s.page}>
-        <button style={s.link} onClick={() => setSelected(null)}>Back to rooms</button>
-        <h1>{selected.name}</h1>
-        <p style={s.muted}>Chat view is the next step.</p>
-      </div>
-    );
+    return <Chat token={token} room={selected} onBack={() => setSelected(null)} onLogout={onLogout} />;
   }
 
   return (
@@ -190,10 +347,10 @@ export default function App() {
     setToken(t);
   }
 
-  function logout() {
+  const logout = useCallback(() => {
     sessionStorage.removeItem("token");
     setToken(null);
-  }
+  }, []);
 
   return token ? <Rooms token={token} onLogout={logout} /> : <Auth onToken={saveToken} />;
 }
