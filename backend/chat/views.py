@@ -3,7 +3,7 @@ import secrets
 from django.core.cache import cache
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from rest_framework.generics import ListAPIView, ListCreateAPIView
+from rest_framework.generics import DestroyAPIView, ListAPIView, ListCreateAPIView
 from rest_framework.pagination import CursorPagination
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -21,8 +21,13 @@ class RoomListCreateView(ListCreateAPIView):
 
     @transaction.atomic
     def perform_create(self, serializer):
-        room = serializer.save()
+        room = serializer.save(owner=self.request.user)
         Membership.objects.create(room=room, user=self.request.user)
+
+
+class RoomDetailView(DestroyAPIView):
+    def get_queryset(self):
+        return Room.objects.filter(owner=self.request.user)
 
 
 class MessageCursorPagination(CursorPagination):

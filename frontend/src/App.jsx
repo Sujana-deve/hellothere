@@ -24,26 +24,51 @@ function merge(prev, incoming) {
 }
 
 const s = {
-  page: { fontFamily: "system-ui, sans-serif", maxWidth: 420, margin: "48px auto", padding: "0 16px", textAlign: "left" },
-  label: { display: "block", marginTop: 12, fontSize: 14 },
-  input: { width: "100%", padding: 8, marginTop: 4, boxSizing: "border-box" },
+  page: { maxWidth: 440, margin: "0 auto", padding: "40px 16px", textAlign: "left" },
+  wide: { maxWidth: 720 },
+  card: { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 12, padding: 16 },
+  title: { fontSize: 24, margin: 0 },
+  section: { fontSize: 13, fontWeight: 600, color: "var(--muted)", margin: "20px 0 8px" },
+  label: { display: "block", marginTop: 14, fontSize: 14, fontWeight: 600 },
+  input: {
+    width: "100%", boxSizing: "border-box", padding: "10px 12px", fontSize: 15,
+    borderRadius: 8, border: "1px solid var(--border)", background: "var(--bg)", color: "var(--text)",
+  },
   row: { display: "flex", gap: 8, marginTop: 8 },
-  button: { marginTop: 16, padding: "8px 16px", cursor: "pointer" },
-  small: { padding: "8px 16px", cursor: "pointer" },
-  link: { background: "none", border: "none", color: "LinkText", cursor: "pointer", textDecoration: "underline", padding: 0 },
-  error: { color: "#dc2626", whiteSpace: "pre-line", marginTop: 12, fontSize: 14 },
-  card: { border: "1px solid GrayText", borderRadius: 6, padding: 12, marginTop: 8 },
-  muted: { color: "GrayText", fontSize: 13 },
+  primary: {
+    padding: "10px 16px", borderRadius: 8, border: "none", background: "var(--accent)",
+    color: "#fff", fontWeight: 600, fontSize: 14, cursor: "pointer",
+  },
+  secondary: {
+    padding: "10px 16px", borderRadius: 8, border: "1px solid var(--border)", background: "transparent",
+    color: "var(--text)", fontSize: 14, cursor: "pointer",
+  },
+  tiny: {
+    padding: "4px 10px", borderRadius: 6, border: "1px solid var(--border)", background: "transparent",
+    color: "var(--text)", fontSize: 12, cursor: "pointer",
+  },
+  danger: {
+    padding: "4px 10px", borderRadius: 6, border: "1px solid var(--danger)", background: "transparent",
+    color: "var(--danger)", fontSize: 12, cursor: "pointer",
+  },
+  link: { background: "none", border: "none", color: "var(--link)", cursor: "pointer", padding: 0, fontSize: 14 },
+  error: { color: "var(--danger)", whiteSpace: "pre-line", marginTop: 12, fontSize: 14 },
+  muted: { color: "var(--muted)", fontSize: 13 },
   header: { display: "flex", justifyContent: "space-between", alignItems: "center" },
-  log: { height: 380, overflowY: "auto", border: "1px solid GrayText", borderRadius: 6, padding: 8, marginTop: 12, textAlign: "left" },
-  msg: { marginTop: 8, wordBreak: "break-word", whiteSpace: "pre-wrap" },
+  code: { fontFamily: "ui-monospace, Consolas, monospace", fontSize: 13, color: "var(--muted)" },
+  log: {
+    height: "calc(100vh - 250px)", minHeight: 300, overflowY: "auto", display: "flex",
+    flexDirection: "column", gap: 8, padding: 12, marginTop: 12,
+    background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 12,
+  },
+  bubble: { maxWidth: "75%", padding: "8px 12px", borderRadius: 14, wordBreak: "break-word", whiteSpace: "pre-wrap" },
 };
 
 const STATUS = {
-  connecting: "Connecting...",
-  connected: "Connected",
-  reconnecting: "Reconnecting...",
-  failed: "Disconnected. Go back and reopen the room.",
+  connecting: { text: "Connecting...", color: "#d97706" },
+  connected: { text: "Connected", color: "#16a34a" },
+  reconnecting: { text: "Reconnecting...", color: "#d97706" },
+  failed: { text: "Disconnected. Go back and reopen the room.", color: "#dc2626" },
 };
 
 function Auth({ onToken }) {
@@ -73,25 +98,29 @@ function Auth({ onToken }) {
   }
 
   return (
-    <div style={s.page}>
-      <h1>{mode === "login" ? "Log in" : "Register"}</h1>
-      <form onSubmit={submit}>
-        <label style={s.label} htmlFor="username">Username</label>
-        <input id="username" style={s.input} value={username} autoComplete="username"
-          onChange={(e) => setUsername(e.target.value)} required />
-        <label style={s.label} htmlFor="password">Password</label>
-        <input id="password" type="password" style={s.input} value={password}
-          autoComplete={mode === "login" ? "current-password" : "new-password"}
-          onChange={(e) => setPassword(e.target.value)} required />
-        {error && <div role="alert" style={s.error}>{error}</div>}
-        <button style={s.button} type="submit" disabled={busy}>
-          {mode === "login" ? "Log in" : "Register"}
-        </button>
-        <button type="button" style={{ ...s.link, marginLeft: 12 }}
-          onClick={() => { setError(""); setMode(mode === "login" ? "register" : "login"); }}>
-          {mode === "login" ? "Need an account?" : "Have an account?"}
-        </button>
-      </form>
+    <div style={{ ...s.page, paddingTop: "12vh" }}>
+      <div style={s.card}>
+        <h1 style={s.title}>{mode === "login" ? "Log in" : "Create account"}</h1>
+        <form onSubmit={submit}>
+          <label style={s.label} htmlFor="username">Username</label>
+          <input id="username" style={s.input} value={username} autoComplete="username"
+            onChange={(e) => setUsername(e.target.value)} required />
+          <label style={s.label} htmlFor="password">Password</label>
+          <input id="password" type="password" style={s.input} value={password}
+            autoComplete={mode === "login" ? "current-password" : "new-password"}
+            onChange={(e) => setPassword(e.target.value)} required />
+          {error && <div role="alert" style={s.error}>{error}</div>}
+          <div style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 20 }}>
+            <button style={s.primary} type="submit" disabled={busy}>
+              {mode === "login" ? "Log in" : "Register"}
+            </button>
+            <button type="button" style={s.link}
+              onClick={() => { setError(""); setMode(mode === "login" ? "register" : "login"); }}>
+              {mode === "login" ? "Need an account?" : "Have an account?"}
+            </button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }
@@ -212,24 +241,39 @@ function Chat({ token, me, room, onBack, onLogout }) {
     setText("");
   }
 
+  const st = STATUS[status];
+
   return (
-    <div style={{ ...s.page, maxWidth: 640 }}>
+    <div style={{ ...s.page, ...s.wide, paddingTop: 24 }}>
       <div style={s.header}>
         <button style={s.link} onClick={onBack}>Back to rooms</button>
-        <span style={s.muted} role="status">{STATUS[status]}</span>
+        <span style={{ ...s.muted, display: "flex", alignItems: "center", gap: 6 }} role="status">
+          <span style={{ width: 8, height: 8, borderRadius: "50%", background: st.color, display: "inline-block" }} />
+          {st.text}
+        </span>
       </div>
-      <h1>{room.name}</h1>
+      <h1 style={{ ...s.title, marginTop: 12 }}>{room.name}</h1>
 
       <div ref={listRef} style={s.log} role="log" aria-live="polite">
-        {next && <button style={s.link} onClick={loadOlder}>Load older messages</button>}
-        {messages.length === 0 && <p style={s.muted}>No messages yet.</p>}
+        {next && <button style={{ ...s.tiny, alignSelf: "center" }} onClick={loadOlder}>Load older messages</button>}
+        {messages.length === 0 && <p style={{ ...s.muted, textAlign: "center", margin: "auto" }}>No messages yet. Say hi.</p>}
         {messages.map((m) => {
           const mine = m.sender === me;
           return (
-            <div key={m.id} style={{ ...s.msg, textAlign: mine ? "right" : "left" }}>
-              <strong>{mine ? "You" : m.sender}</strong>{" "}
-              <span style={s.muted}>{new Date(m.created_at).toLocaleTimeString()}</span>
-              <div>{m.body}</div>
+            <div key={m.id} style={{ alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "75%" }}>
+              {!mine && <div style={{ ...s.muted, fontSize: 12, margin: "0 4px 2px" }}>{m.sender}</div>}
+              <div style={{
+                ...s.bubble, maxWidth: "100%",
+                background: mine ? "var(--accent)" : "var(--bubble)",
+                color: mine ? "#fff" : "var(--text)",
+                borderBottomRightRadius: mine ? 4 : 14,
+                borderBottomLeftRadius: mine ? 14 : 4,
+              }}>
+                {m.body}
+              </div>
+              <div style={{ ...s.muted, fontSize: 11, margin: "2px 4px 0", textAlign: mine ? "right" : "left" }}>
+                {new Date(m.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              </div>
             </div>
           );
         })}
@@ -237,11 +281,11 @@ function Chat({ token, me, room, onBack, onLogout }) {
 
       {notice && <div role="alert" style={s.error}>{notice}</div>}
 
-      <form onSubmit={send} style={s.row}>
-        <input aria-label="Message" style={{ ...s.input, marginTop: 0 }} value={text}
-          placeholder="Message" maxLength={2000} disabled={status !== "connected"}
+      <form onSubmit={send} style={{ ...s.row, marginTop: 12 }}>
+        <input aria-label="Message" style={s.input} value={text}
+          placeholder="Write a message" maxLength={2000} disabled={status !== "connected"}
           onChange={(e) => setText(e.target.value)} />
-        <button style={s.small} type="submit" disabled={status !== "connected"}>Send</button>
+        <button style={s.primary} type="submit" disabled={status !== "connected"}>Send</button>
       </form>
     </div>
   );
@@ -254,6 +298,7 @@ function Rooms({ token, me, onLogout }) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(null);
+  const [copied, setCopied] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -305,6 +350,29 @@ function Rooms({ token, me, onLogout }) {
     });
   }
 
+  async function remove(room) {
+    if (!window.confirm(`Delete "${room.name}" for everyone? Messages are lost. This cannot be undone.`)) return;
+    setError("");
+    try {
+      const r = await request(token, "DELETE", `/api/rooms/${room.id}/`);
+      if (r.status === 401) return onLogout();
+      if (!r.ok) return setError("Could not delete the room.");
+      setRooms((prev) => prev.filter((x) => x.id !== room.id));
+    } catch {
+      setError("Network error. Is Django running?");
+    }
+  }
+
+  async function copy(room) {
+    try {
+      await navigator.clipboard.writeText(room.invite_code);
+      setCopied(room.id);
+      setTimeout(() => setCopied(null), 1500);
+    } catch {
+      setError("Copy failed. Select the code instead.");
+    }
+  }
+
   if (selected) {
     return <Chat token={token} me={me} room={selected} onBack={() => setSelected(null)} onLogout={onLogout} />;
   }
@@ -312,33 +380,54 @@ function Rooms({ token, me, onLogout }) {
   return (
     <div style={s.page}>
       <div style={s.header}>
-        <h1>Rooms</h1>
-        <button style={s.small} onClick={onLogout}>Log out</button>
+        <h1 style={s.title}>Rooms</h1>
+        <button style={s.secondary} onClick={onLogout}>Log out</button>
       </div>
 
-      <form onSubmit={create} style={s.row}>
-        <input aria-label="New room name" style={{ ...s.input, marginTop: 0 }} value={name}
-          placeholder="New room name" maxLength={100}
-          onChange={(e) => setName(e.target.value)} required />
-        <button style={s.small} type="submit">Create</button>
-      </form>
+      <div style={{ ...s.card, marginTop: 20 }}>
+        <div style={{ ...s.section, marginTop: 0 }}>Create a room</div>
+        <form onSubmit={create} style={{ ...s.row, marginTop: 0 }}>
+          <input aria-label="New room name" style={s.input} value={name}
+            placeholder="Room name" maxLength={100}
+            onChange={(e) => setName(e.target.value)} required />
+          <button style={s.primary} type="submit">Create</button>
+        </form>
 
-      <form onSubmit={join} style={s.row}>
-        <input aria-label="Invite code" style={{ ...s.input, marginTop: 0 }} value={code}
-          placeholder="Invite code" maxLength={32}
-          onChange={(e) => setCode(e.target.value)} required />
-        <button style={s.small} type="submit">Join</button>
-      </form>
+        <div style={s.section}>Join with an invite code</div>
+        <form onSubmit={join} style={{ ...s.row, marginTop: 0 }}>
+          <input aria-label="Invite code" style={s.input} value={code}
+            placeholder="Invite code" maxLength={32}
+            onChange={(e) => setCode(e.target.value)} required />
+          <button style={s.secondary} type="submit">Join</button>
+        </form>
 
-      {error && <div role="alert" style={s.error}>{error}</div>}
+        {error && <div role="alert" style={s.error}>{error}</div>}
+      </div>
 
-      {loaded && rooms.length === 0 && !error && <p style={s.muted}>No rooms yet. Create one or join with a code.</p>}
-      {rooms.map((room) => (
-        <div key={room.id} style={s.card}>
-          <button style={{ ...s.link, fontSize: 16 }} onClick={() => setSelected(room)}>{room.name}</button>
-          <div style={s.muted}>Invite code: {room.invite_code}</div>
-        </div>
-      ))}
+      <div style={s.section}>Your rooms</div>
+      {loaded && rooms.length === 0 && !error && (
+        <p style={s.muted}>No rooms yet. Create one or join with a code.</p>
+      )}
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {rooms.map((room) => (
+          <div key={room.id} style={{ ...s.card, ...s.header }}>
+            <div>
+              <button style={{ ...s.link, fontSize: 16, fontWeight: 600 }} onClick={() => setSelected(room)}>
+                {room.name}
+              </button>
+              <div style={s.code}>{room.invite_code}</div>
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button style={s.tiny} onClick={() => copy(room)}>
+                {copied === room.id ? "Copied" : "Copy code"}
+              </button>
+              {room.owner === me && (
+                <button style={s.danger} onClick={() => remove(room)}>Delete</button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

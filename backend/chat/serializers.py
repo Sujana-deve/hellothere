@@ -4,9 +4,11 @@ from .models import Message, Room
 
 
 class RoomSerializer(serializers.ModelSerializer):
+    owner = serializers.CharField(source="owner.username", read_only=True, allow_null=True)
+
     class Meta:
         model = Room
-        fields = ["id", "name", "invite_code", "created_at"]
+        fields = ["id", "name", "invite_code", "owner", "created_at"]
         read_only_fields = ["id", "invite_code", "created_at"]
 
 

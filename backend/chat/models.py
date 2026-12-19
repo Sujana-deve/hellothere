@@ -11,6 +11,9 @@ def make_invite_code():
 class Room(models.Model):
     name = models.CharField(max_length=100)
     invite_code = models.CharField(max_length=16, unique=True, default=make_invite_code)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="owned_rooms"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
 
